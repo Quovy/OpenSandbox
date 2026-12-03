@@ -51,7 +51,6 @@ const (
 )
 
 func internalPauseSnapshotName(batchSandboxName string) string {
-	// TODO: handle Kubernetes resource name length limits for long BatchSandbox names.
 	return batchSandboxName + internalPauseSnapshotSuffix
 }
 

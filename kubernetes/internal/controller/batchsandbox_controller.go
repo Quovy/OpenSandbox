@@ -460,7 +460,6 @@ func (r *BatchSandboxReconciler) listPods(ctx context.Context, poolStrategy stra
 		activePods := allocSet.Difference(releasedSet)
 		for name := range activePods {
 			pod := &corev1.Pod{}
-			// TODO maybe performance is problem
 			if err := reader.Get(ctx, types.NamespacedName{Namespace: batchSbx.Namespace, Name: name}, pod); err != nil {
 				if errors.IsNotFound(err) {
 					continue
@@ -667,7 +666,6 @@ func (r *BatchSandboxReconciler) scaleBatchSandbox(ctx context.Context, batchSan
 		durationStore.Push(types.NamespacedName{Namespace: batchSandbox.Namespace, Name: batchSandbox.Name}.String(), expectations.ExpectationTimeout-unsatisfiedDuration)
 		return nil
 	}
-	// TODO consider supply Pods if Pods is deleted unexpectedly
 	var needCreateIndex []int
 	for i := 0; i < int(*batchSandbox.Spec.Replicas); i++ {
 		_, ok := indexedPodMap[i]

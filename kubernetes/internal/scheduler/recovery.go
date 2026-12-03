@@ -48,7 +48,7 @@ func (sch *defaultTaskScheduler) recoverTaskNodesStatus() error {
 	if len(ips) == 0 {
 		return nil
 	}
-	// TODO: When the agent starts stopping a task, if a recovery occurs at this moment,
+	// When the agent starts stopping a task, if a recovery occurs at this moment,
 	// the recovery may complete after the agent has already finished stopping the task and returned an empty task list.
 	// This could cause the scheduler to be unable to determine whether the task was never executed or has already completed.
 	// It might lead to duplicate execution, but it ensures at-least-once delivery semantics.
@@ -72,7 +72,6 @@ func (sch *defaultTaskScheduler) recoverTaskNodesStatus() error {
 			recoverOneTaskNode(tNode, task, pod.Status.PodIP, pod.Name, sch.logger)
 		} else {
 		}
-		// TODO do we need to stop tasks not belong us? e.g users ScaleIn []*sandboxv1alpha1.Task
 	}
 	return nil
 }

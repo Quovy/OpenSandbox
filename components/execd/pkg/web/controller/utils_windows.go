@@ -78,7 +78,6 @@ func ChmodFile(file string, perms model.Permission) error {
 
 // SetFileOwnership is a placeholder on Windows where POSIX ownership is not supported.
 func SetFileOwnership(_ string, _ string, _ string) error {
-	// TODO: add Windows ACL support if needed.
 	return nil
 }
 

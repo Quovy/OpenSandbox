@@ -36,7 +36,6 @@ type taskStatusCollector interface {
 	Collect(ctx context.Context, ipList []string) (map[string]*api.Task, error) /*ip<->task*/
 }
 
-// TODO maybe cache
 type defaultTaskStatusCollector struct {
 	creator taskClientCreator
 	logger  logr.Logger
