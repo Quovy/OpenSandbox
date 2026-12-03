@@ -54,7 +54,6 @@ def _warn_access_renew_deprecation() -> None:
     logger.warning(_LEGACY_RENEW_KEY_DEPRECATION, ACCESS_RENEW_EXTEND_SECONDS_KEY)
 
 
-# TODO(2.0): remove with the legacy request entry (#2289).
 def _validate_access_renew_extend_seconds(extensions: Dict[str, str]) -> None:
     """
     Require the deprecated ``access.renew.extend.seconds`` to be an integer
