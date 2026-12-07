@@ -113,6 +113,7 @@ class FastSandboxSnapshotRuntime:
         self._watched_namespaces: set[str] = set()
         self._watch_lock = Lock()
         self._on_change: Optional[Callable[[str, str], None]] = None
+        self._api_served: Optional[bool] = None
 
     def supports_create_snapshot(self) -> bool:
         return True
@@ -315,6 +316,8 @@ class FastSandboxSnapshotRuntime:
         watch_custom_objects = getattr(self._k8s_client, "watch_custom_objects", None)
         if watch_custom_objects is None:
             return
+        if not self._snapshot_api_served():
+            return
         try:
             informer = watch_custom_objects(
                 GROUP, VERSION, namespace, PLURAL, self._on_crd_event
@@ -331,6 +334,36 @@ class FastSandboxSnapshotRuntime:
             return
         with self._watch_lock:
             self._watched_namespaces.add(namespace)
+
+    def _snapshot_api_served(self) -> bool:
+        """Whether the cluster serves fsb SandboxSnapshot CRs; checked once.
+
+        Without the check, an informer on an unserved API group retries its
+        404 LIST forever on its own thread and logs a traceback each time.
+        """
+        with self._watch_lock:
+            if self._api_served is not None:
+                return self._api_served
+        exists = getattr(self._k8s_client, "custom_resource_exists", None)
+        if exists is None:
+            return True
+        try:
+            served = bool(exists(GROUP, VERSION, PLURAL))
+        except Exception as exc:  # noqa: BLE001 - discovery failure keeps the watch
+            logger.warning(
+                f"Could not check whether {GROUP}/{VERSION} {PLURAL} is served; "
+                f"starting the fsb snapshot watch anyway: {exc}"
+            )
+            return True
+        with self._watch_lock:
+            already_known = self._api_served is not None
+            self._api_served = served
+        if not served and not already_known:
+            logger.warning(
+                f"{GROUP}/{VERSION} {PLURAL} is not served by this cluster; "
+                "fsb snapshot status watch is disabled"
+            )
+        return served
 
     def _on_crd_event(self, event_type: str, obj: dict) -> None:
         snapshot_id = snapshot_id_from_crd(obj)
