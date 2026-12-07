@@ -215,8 +215,7 @@ func accessTokenMiddleware(legacyToken string) gin.HandlerFunc {
 			return
 		}
 
-		// TODO(runtime-init): dynamic authentication is undecided. When the
-		// binding carries no token hash (/internal/init omitted
+		// When the binding carries no token hash (/internal/init omitted
 		// accessTokenHash), auth falls back to the legacy container-env
 		// token below. This is an internal-protocol compatibility fallback:
 		// it must not be relied on long-term, and the control plane should

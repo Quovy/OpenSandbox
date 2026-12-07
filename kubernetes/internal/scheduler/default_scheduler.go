@@ -199,8 +199,6 @@ func newTaskScheduler(name string, tasks []*api.Task, pods []*corev1.Pod, resPol
 	sch.taskNodes = taskNodes
 	sch.taskNodeByNameIndex = indexByName(taskNodes)
 	logger.Info("successfully init task nodes", "scheduler", name, "size", len(taskNodes))
-	// TODO: Optimization – skip recovery for a brand-new scheduler.
-	// Recovery is unnecessary in this case and incurs significant overhead.
 	if err := sch.recover(); err != nil {
 		return nil, fmt.Errorf("scheduler: failed to recover, err %w", err)
 	}

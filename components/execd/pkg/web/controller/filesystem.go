@@ -34,9 +34,6 @@ import (
 	"github.com/alibaba/opensandbox/execd/pkg/web/model"
 )
 
-// TODO: migrate FilesystemController to use vfs.FS interface,
-// unifying the filesystem backend with IsolatedSessionController's file handlers.
-
 type FilesystemController struct {
 	*basicController
 }
