@@ -30,10 +30,7 @@
 // three-state classification, snapshot restore, and recovery latch remain
 // the same as the vault files.
 //
-// TODO(encryption-at-rest): template-borne state blobs are stored as-is.
-// When encryption lands it protects the store-side reader only — CLONE
-// ISOLATION is determined by KEY SCOPING (per-tenant/pool keys), so design
-// the key hierarchy with the template-distribution flow in mind.
+// Template-borne state blobs are stored unencrypted.
 package main
 
 import (

@@ -19,7 +19,6 @@ type Task interface {
 	GetState() TaskState
 	GetPodName() string
 	// IsResourceReleased task resource is released
-	// TODO func name is strange
 	IsResourceReleased() bool
 	// GetTerminatedMessage returns a human-readable message when the task has
 	// reached a terminal failure state (e.g., a lifecycle hook error with stderr).

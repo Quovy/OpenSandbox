@@ -184,7 +184,7 @@ class TestSandboxE2ESync:
 
         info = sandbox.get_info()
         assert info.id == sandbox.id
-        # FIXME: upstream Kubernetes BatchSandbox lifecycle may still report
+        # Upstream Kubernetes BatchSandbox lifecycle may still report
         # "Allocated" after execd health checks already pass. This E2E focuses
         # on end-to-end usability, so tolerate that transient state here.
         assert info.status.state in {"Running", "Allocated"}

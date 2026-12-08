@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import cast
 import pytest
 
@@ -27,6 +28,7 @@ from opensandbox_server.services.fast_sandbox.fastpath_client import (
     FastPathError,
     FastPathNotFound,
 )
+from opensandbox_server.services.fast_sandbox import snapshot_runtime as fsb_snapshot_runtime
 from opensandbox_server.services.fast_sandbox.generated import fastpath_pb2 as pb2
 from opensandbox_server.services.fast_sandbox.snapshot_runtime import (
     PLURAL,
@@ -519,6 +521,50 @@ def test_snapshot_id_from_crd_prefers_label_over_name() -> None:
     }
 
     assert snapshot_id_from_crd(cr) == "explicit-id"
+
+
+class DiscoveryK8sClient(WatchRecordingK8sClient):
+    def __init__(self, served: bool = True, error: Exception | None = None) -> None:
+        super().__init__()
+        self.served = served
+        self.error = error
+        self.discovery_calls: list[tuple[str, str, str]] = []
+
+    def custom_resource_exists(self, group, version, plural) -> bool:
+        self.discovery_calls.append((group, version, plural))
+        if self.error is not None:
+            raise self.error
+        return self.served
+
+
+def test_status_watch_is_skipped_when_cluster_does_not_serve_fsb_snapshots(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    k8s = DiscoveryK8sClient(served=False)
+    runtime, _, _ = _runtime(k8s=k8s)
+
+    # opensandbox_server loggers do not propagate to root, so attach caplog directly.
+    module_logger = logging.getLogger(fsb_snapshot_runtime.__name__)
+    module_logger.addHandler(caplog.handler)
+    try:
+        runtime.start_status_watch(lambda s, ns: None, namespaces=["tenant-a"])
+        runtime.create_snapshot(SNAPSHOT_ID, "fsb-001", namespace="tenant-a")
+    finally:
+        module_logger.removeHandler(caplog.handler)
+
+    assert k8s.watch_calls == []
+    assert k8s.discovery_calls == [("sandbox.fast.io", "v1alpha2", PLURAL)]
+    not_served = [r for r in caplog.records if "is not served" in r.getMessage()]
+    assert len(not_served) == 1
+
+
+def test_status_watch_starts_when_discovery_fails() -> None:
+    k8s = DiscoveryK8sClient(error=RuntimeError("discovery unavailable"))
+    runtime, _, _ = _runtime(k8s=k8s)
+
+    runtime.start_status_watch(lambda s, ns: None)
+
+    assert k8s.watch_calls == [("sandbox.fast.io", "v1alpha2", "default", PLURAL)]
 
 
 def test_close_stops_informers_when_client_supports_it() -> None:
