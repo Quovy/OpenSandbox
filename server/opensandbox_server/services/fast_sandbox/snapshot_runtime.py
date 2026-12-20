@@ -53,14 +53,12 @@ VERSION = "v1alpha2"
 PLURAL = "sandboxsnapshots"
 SANDBOX_PLURAL = "sandboxes"
 
-# fast-sandbox OCI artifacts (templates, snapshots, checkpoints) carry this
-# prefix; restore/create image references that start with it take the OCI
-# publication path upstream.
+# fast-sandbox OCI artifacts carry this prefix and take the upstream OCI
+# publication path on create/restore.
 OCI_IMAGE_PREFIX = "oci://"
 
-# FastPath validates snapshot metadata keys as DNS-1123 labels and projects
-# them onto CR labels as "metadata.sandbox.fast.io/<key>" (same convention as
-# sandbox metadata).
+# FastPath validates metadata keys as DNS-1123 labels and projects them
+# onto CR labels as "metadata.sandbox.fast.io/<key>".
 SNAPSHOT_ID_METADATA_KEY = "opensandbox-snapshot-id"
 SNAPSHOT_ID_LABEL_KEY = f"metadata.sandbox.fast.io/{SNAPSHOT_ID_METADATA_KEY}"
 _SNAPSHOT_ID_LABEL = SNAPSHOT_ID_LABEL_KEY
@@ -193,12 +191,8 @@ class FastSandboxSnapshotRuntime:
                     reason=SNAPSHOT_CREATE_CONFLICT_REASON,
                     message=f"Failed to create fsb snapshot {snapshot_name}: {exc}",
                 )
-            # The request is durable and idempotent by request_id, so it may
-            # have been persisted before the error (e.g. a lost reply). Unless
-            # FastPath confirms it is absent, report it as submitted whatever
-            # its phase: a failed status would leave it without a record, and
-            # convergence records its terminal state, or its absence, once the
-            # row exists.
+            # Request is durable and idempotent by request_id, so a lost reply may
+            # still have persisted; treat as submitted unless FastPath confirms NotFound.
             try:
                 self._fastpath.get_sandbox_snapshot(ns, snapshot_name)
             except FastPathNotFound:
@@ -290,8 +284,6 @@ class FastSandboxSnapshotRuntime:
             )
 
         return self._status_from_info(response.snapshot)
-
-    # -- status watch ------------------------------------------------------
 
     def start_status_watch(
         self,
@@ -388,8 +380,6 @@ class FastSandboxSnapshotRuntime:
         if stop_informers is not None:
             stop_informers()
 
-    # -- status mapping ------------------------------------------------------
-
     @staticmethod
     def _status_from_info(info) -> SnapshotRuntimeStatus:
         phase = getattr(info, "phase", None)
@@ -398,9 +388,8 @@ class FastSandboxSnapshotRuntime:
         template_name = (getattr(info, "template_name", "") or "").strip() or None
 
         if phase_name in _TERMINAL_READY_PHASES:
-            # native restores via the template-name index key, OCI via the
-            # returned immutable manifest_ref; a success with neither is
-            # unpublishable.
+            # Native restores via template_name and OCI via manifest_ref; a success
+            # with neither is unpublishable.
             if template_name:
                 return SnapshotRuntimeStatus(
                     state=SnapshotState.READY,
