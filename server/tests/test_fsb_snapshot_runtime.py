@@ -211,10 +211,6 @@ def test_create_snapshot_maps_fastpath_errors_to_failed() -> None:
     ids=["publishing", "failed"],
 )
 def test_create_snapshot_reports_snapshot_persisted_before_the_error(phase: int) -> None:
-    # The request is durable and idempotent by request_id: when the reply is
-    # lost (e.g. the client deadline expires), the snapshot may already exist.
-    # It is reported as submitted even if it already failed, so the service
-    # writes its row instead of leaving it without a record.
     fastpath = FakeFastPathClient()
     fastpath.create_error = FastPathError("DEADLINE_EXCEEDED", "deadline exceeded")
     fastpath.get_by_name[("tenant-a", build_public_snapshot_name(SNAPSHOT_ID))] = _Response(
@@ -247,8 +243,6 @@ def test_service_records_a_recovered_snapshot_that_already_failed(tmp_path) -> N
         _SandboxService(),
         snapshot_runtime=runtime,
     )
-    # The create succeeds and writes the row; reading it converges the row to
-    # the snapshot's real state, and the snapshot is kept for delete to clean up.
     try:
         created = service.create_snapshot(SANDBOX_ID, CreateSnapshotRequest(name="lost-reply"))
         snapshot = service.get_snapshot(created.id)
@@ -272,9 +266,6 @@ def test_create_snapshot_fails_when_no_snapshot_was_persisted() -> None:
 
 
 def test_create_snapshot_is_submitted_when_the_probe_also_fails() -> None:
-    # Only NotFound proves the snapshot was never persisted. If FastPath is
-    # restarting, the probe fails like the create did; report it as submitted
-    # so the row is written and converges, instead of risking an orphan.
     fastpath = FakeFastPathClient()
     fastpath.create_error = FastPathError("UNAVAILABLE", "connection refused")
     fastpath.get_snapshot_error = FastPathError("UNAVAILABLE", "connection refused")
@@ -310,7 +301,6 @@ def test_create_snapshot_reads_source_sandbox_cr_for_encoding() -> None:
     assert k8s.custom_object_reads == [
         ("sandbox.fast.io", "v1alpha2", "tenant-a", "sandboxes", SANDBOX_ID)
     ]
-    # Native source image: the template-name index key is required.
     assert fastpath.create_requests[0].template_name == build_public_snapshot_name(SNAPSHOT_ID)
 
 
@@ -357,8 +347,6 @@ def test_inspect_maps_succeeded_phase_to_ready_with_template_name_image() -> Non
 
     status = runtime.inspect_snapshot(SNAPSHOT_ID, namespace="tenant-a")
 
-    # The restore image is the template name (the published index key), not
-    # the raw manifest_ref URI.
     assert status.state == SnapshotState.READY
     assert status.image == snapshot_name
     assert status.backend == "fsb"
